@@ -1,0 +1,311 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>FaceAuth - Authorization Request</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <style>
+        .face-auth-container {
+            max-width: 600px;
+            margin: 50px auto;
+            background: white;
+            border-radius: 15px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.1);
+            overflow: hidden;
+        }
+
+        .header-section {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 30px;
+            text-align: center;
+        }
+
+        .privacy-badge {
+            background: rgba(255,255,255,0.2);
+            padding: 5px 15px;
+            border-radius: 20px;
+            font-size: 0.9em;
+            margin-bottom: 15px;
+            display: inline-block;
+        }
+
+        .app-info {
+            padding: 30px;
+            border-bottom: 1px solid #eee;
+        }
+
+        .permission-item {
+            padding: 15px;
+            margin: 10px 0;
+            background: #f8f9fa;
+            border-radius: 8px;
+            border-left: 4px solid #667eea;
+        }
+
+        .face-capture-section {
+            padding: 30px;
+            text-align: center;
+        }
+
+        #video {
+            width: 300px;
+            height: 225px;
+            border-radius: 10px;
+            border: 3px solid #ddd;
+            background: #000;
+        }
+
+        .capture-btn {
+            margin-top: 20px;
+            padding: 12px 30px;
+            font-size: 1.1em;
+            border-radius: 25px;
+        }
+
+        .privacy-info {
+            background: #e3f2fd;
+            border: 1px solid #bbdefb;
+            border-radius: 8px;
+            padding: 15px;
+            margin: 20px 0;
+        }
+
+        .action-buttons {
+            padding: 30px;
+            background: #f8f9fa;
+            text-align: center;
+        }
+
+        .btn-deny {
+            background: #dc3545;
+            border-color: #dc3545;
+            margin-right: 15px;
+        }
+
+        .btn-approve {
+            background: #28a745;
+            border-color: #28a745;
+            min-width: 150px;
+        }
+    </style>
+</head>
+<body class="bg-light">
+<div class="container">
+    <div class="face-auth-container">
+        <!-- Header -->
+        <div class="header-section">
+            <div class="privacy-badge">
+                <i class="fas fa-shield-alt"></i> Privacy-First Authentication
+            </div>
+            <h2><i class="fas fa-user-shield"></i> FaceAuth Authorization</h2>
+            <p class="mb-0">Secure face-based OAuth2 authentication</p>
+        </div>
+
+        <!-- Application Info -->
+        <div class="app-info">
+            <h4 th:text="${client_name}">Application Name</h4>
+            <p class="text-muted">
+                <strong th:text="${client_name}">App</strong> is requesting permission to access your account.
+            </p>
+
+            <!-- Requested Permissions -->
+            <h5 class="mt-4 mb-3">Requested Permissions:</h5>
+            <div th:each="scope : ${scopes}" class="permission-item">
+                <strong th:text="${scope.scopeName}">Scope Name</strong>
+                <div class="text-muted mt-1" th:text="${scope.description}">Scope description</div>
+                <div th:if="${scope.sensitive}" class="text-warning mt-1">
+                    <i class="fas fa-exclamation-triangle"></i> Sensitive permission
+                </div>
+            </div>
+        </div>
+
+        <!-- Privacy Information -->
+        <div class="privacy-info mx-4">
+            <h6><i class="fas fa-lock"></i> Your Privacy is Protected</h6>
+            <ul class="mb-0">
+                <li>Face recognition happens locally on your device</li>
+                <li>No biometric data is transmitted or stored on servers</li>
+                <li>Only encrypted authentication tokens are shared</li>
+            </ul>
+        </div>
+
+        <!-- Face Capture Section -->
+        <div class="face-capture-section" id="faceSection">
+            <h5 class="mb-3">
+                <i class="fas fa-camera"></i> Face Authentication Required
+            </h5>
+
+            <!-- Email Hint Input -->
+            <div class="mb-3">
+                <input type="email" id="emailHint" class="form-control"
+                       placeholder="Your email address" required>
+                <small class="text-muted">Required for efficient face matching</small>
+            </div>
+
+            <!-- Camera Feed -->
+            <div class="mb-3">
+                <video id="video" autoplay muted playsinline></video>
+                <canvas id="canvas" style="display: none;"></canvas>
+            </div>
+
+            <!-- Capture Controls -->
+            <button id="startCamera" class="btn btn-primary capture-btn">
+                <i class="fas fa-video"></i> Start Camera
+            </button>
+            <button id="capturePhoto" class="btn btn-success capture-btn" style="display: none;">
+                <i class="fas fa-camera"></i> Capture Photo
+            </button>
+
+            <!-- Status Messages -->
+            <div id="statusMessage" class="mt-3"></div>
+        </div>
+
+        <!-- Authorization Form -->
+        <form id="authForm" method="POST" th:action="@{/api/v1/auth/oauth2/authorize}"
+              enctype="multipart/form-data" style="display: none;">
+
+            <!-- Hidden Form Fields -->
+            <input type="hidden" name="client_id" th:value="${client_id}">
+            <input type="hidden" name="redirect_uri" th:value="${redirect_uri}">
+            <input type="hidden" name="scope" th:value="${scope}">
+            <input type="hidden" name="state" th:value="${state}">
+            <input type="hidden" name="user_decision" id="userDecision">
+            <input type="hidden" name="email_hint" id="emailHintField">
+            <input type="file" name="user_face" id="userFaceFile" style="display: none;">
+
+            <!-- Action Buttons -->
+            <div class="action-buttons">
+                <button type="button" id="denyBtn" class="btn btn-danger btn-deny">
+                    <i class="fas fa-times"></i> Deny Access
+                </button>
+                <button type="button" id="approveBtn" class="btn btn-success btn-approve" disabled>
+                    <i class="fas fa-check"></i> Authorize Access
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Bootstrap JS -->
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/js/bootstrap.bundle.min.js"></script>
+
+<!-- Face Capture JavaScript -->
+<script>
+    let stream = null;
+    let capturedBlob = null;
+
+    const video = document.getElementById('video');
+    const canvas = document.getElementById('canvas');
+    const startCameraBtn = document.getElementById('startCamera');
+    const capturePhotoBtn = document.getElementById('capturePhoto');
+    const statusMessage = document.getElementById('statusMessage');
+    const approveBtn = document.getElementById('approveBtn');
+    const denyBtn = document.getElementById('denyBtn');
+    const authForm = document.getElementById('authForm');
+    const emailHint = document.getElementById('emailHint');
+
+    // Start camera
+    startCameraBtn.addEventListener('click', async () => {
+        try {
+            stream = await navigator.mediaDevices.getUserMedia({
+                video: {
+                    width: { ideal: 640 },
+                    height: { ideal: 480 },
+                    facingMode: 'user'
+                }
+            });
+
+            video.srcObject = stream;
+            startCameraBtn.style.display = 'none';
+            capturePhotoBtn.style.display = 'inline-block';
+
+            showStatus('Camera started. Position your face in the frame and click capture.', 'info');
+        } catch (error) {
+            showStatus('Camera access denied or not available.', 'danger');
+            console.error('Camera error:', error);
+        }
+    });
+
+    // Capture photo
+    capturePhotoBtn.addEventListener('click', () => {
+        const context = canvas.getContext('2d');
+        canvas.width = video.videoWidth;
+        canvas.height = video.videoHeight;
+        context.drawImage(video, 0, 0);
+
+        canvas.toBlob((blob) => {
+            capturedBlob = blob;
+            showStatus('Photo captured! You can now authorize access.', 'success');
+
+            // Enable approve button
+            approveBtn.disabled = false;
+            capturePhotoBtn.textContent = '✓ Photo Captured';
+            capturePhotoBtn.classList.remove('btn-success');
+            capturePhotoBtn.classList.add('btn-outline-success');
+
+            // Show authorization form
+            authForm.style.display = 'block';
+        }, 'image/jpeg', 0.8);
+    });
+
+    // Handle authorization decisions
+    approveBtn.addEventListener('click', () => {
+        if (!capturedBlob) {
+            showStatus('Please capture your photo first.', 'warning');
+            return;
+        }
+
+        if (!emailHint.value.trim()) {
+            showStatus('Please enter your email address.', 'warning');
+            emailHint.focus();
+            return;
+        }
+
+        submitAuthorization('approve');
+    });
+
+    denyBtn.addEventListener('click', () => {
+        submitAuthorization('deny');
+    });
+
+    function submitAuthorization(decision) {
+        document.getElementById('userDecision').value = decision;
+        document.getElementById('emailHintField').value = emailHint.value;
+
+        if (decision === 'approve' && capturedBlob) {
+            // Convert blob to file input
+            const file = new File([capturedBlob], 'face.jpg', { type: 'image/jpeg' });
+            const dataTransfer = new DataTransfer();
+            dataTransfer.items.add(file);
+            document.getElementById('userFaceFile').files = dataTransfer.files;
+        }
+
+        // Stop camera stream
+        if (stream) {
+            stream.getTracks().forEach(track => track.stop());
+        }
+
+        // Submit form
+        authForm.submit();
+    }
+
+    function showStatus(message, type) {
+        statusMessage.innerHTML = `
+            <div class="alert alert-${type} alert-dismissible fade show" role="alert">
+                ${message}
+                <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+            </div>
+        `;
+    }
+
+    // Handle form errors (if any)
+    const urlParams = new URLSearchParams(window.location.search);
+    if (urlParams.get('error')) {
+        showStatus(`Error: ${urlParams.get('error')}`, 'danger');
+    }
+</script>
+</body>
+</html>

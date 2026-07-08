@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>FaceAuth Login</title>
+    <style>
+        body { font-family: system-ui, sans-serif; background: #6b5bd1; display: flex;
+               align-items: center; justify-content: center; min-height: 100vh; margin: 0; }
+        .card { background: #fff; padding: 2rem 2.5rem; border-radius: 16px;
+                box-shadow: 0 10px 40px rgba(0,0,0,.2); width: 320px; }
+        h1 { font-size: 1.3rem; margin: 0 0 .25rem; }
+        p.sub { color: #666; font-size: .85rem; margin: 0 0 1.25rem; }
+        label { display: block; font-size: .8rem; color: #444; margin: .75rem 0 .25rem; }
+        input[type=file] {
+            width: 100%; padding: .6rem; border: 1px solid #ccc; border-radius: 8px;
+            box-sizing: border-box; font-size: .9rem; }
+        button { width: 100%; margin-top: 1.25rem; padding: .7rem; border: 0;
+                 border-radius: 8px; background: #6b5bd1; color: #fff; font-size: .95rem;
+                 font-weight: 600; cursor: pointer; }
+        #error { display: none; background: #fdecec; color: #c0392b; padding: .6rem;
+                 border-radius: 8px; font-size: .85rem; margin-bottom: 1rem; }
+    </style>
+</head>
+<body>
+<div class="card">
+    <h1>🔐 FaceAuth Login</h1>
+    <p class="sub">Passwortlos anmelden — nur mit deinem Gesicht</p>
+
+    <div id="error">Login fehlgeschlagen. Bitte erneut versuchen.</div>
+
+    <form id="loginForm" method="post" action="/login">
+        <label for="faceFile">Gesichtsbild</label>
+        <input type="file" id="faceFile" accept="image/*" required>
+
+        <input type="hidden" id="faceImage" name="faceImage">
+
+        <button type="submit">Mit Gesicht anmelden</button>
+    </form>
+</div>
+
+<script>
+    // Show error message if redirected back with ?error
+    if (new URLSearchParams(window.location.search).has('error')) {
+        document.getElementById('error').style.display = 'block';
+    }
+
+    const form = document.getElementById('loginForm');
+    form.addEventListener('submit', function (e) {
+        e.preventDefault();
+        const file = document.getElementById('faceFile').files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = function () {
+            document.getElementById('faceImage').value = reader.result; // data URL (base64)
+            form.submit(); // native submit bypasses this listener -> no loop
+        };
+        reader.readAsDataURL(file);
+    });
+</script>
+</body>
+</html>

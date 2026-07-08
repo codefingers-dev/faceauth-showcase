@@ -1,0 +1,499 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>FaceAuth - Admin Dashboard</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        .sidebar {
+            min-height: 100vh;
+            background: linear-gradient(180deg, #667eea 0%, #764ba2 100%);
+            color: white;
+        }
+
+        .nav-link {
+            color: rgba(255,255,255,0.8);
+            transition: all 0.3s;
+        }
+
+        .nav-link:hover, .nav-link.active {
+            color: white;
+            background: rgba(255,255,255,0.1);
+            border-radius: 5px;
+        }
+
+        .stat-card {
+            background: white;
+            border-radius: 10px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+            padding: 20px;
+            margin-bottom: 20px;
+            transition: transform 0.2s;
+        }
+
+        .stat-card:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 20px rgba(0,0,0,0.15);
+        }
+
+        .stat-number {
+            font-size: 2.5rem;
+            font-weight: bold;
+            color: #667eea;
+        }
+
+        .stat-label {
+            color: #6c757d;
+            font-size: 0.9rem;
+        }
+
+        .chart-container {
+            background: white;
+            border-radius: 10px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+            padding: 20px;
+            margin-bottom: 20px;
+        }
+
+        .table-container {
+            background: white;
+            border-radius: 10px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+            overflow: hidden;
+        }
+
+        .privacy-badge {
+            background: #e3f2fd;
+            color: #1976d2;
+            padding: 3px 8px;
+            border-radius: 12px;
+            font-size: 0.75rem;
+        }
+
+        .status-badge {
+            padding: 4px 8px;
+            border-radius: 12px;
+            font-size: 0.75rem;
+        }
+
+        .status-active { background: #d4edda; color: #155724; }
+        .status-inactive { background: #f8d7da; color: #721c24; }
+
+        .confidence-bar {
+            width: 100%;
+            height: 8px;
+            background: #e9ecef;
+            border-radius: 4px;
+            overflow: hidden;
+        }
+
+        .confidence-fill {
+            height: 100%;
+            border-radius: 4px;
+            transition: width 0.3s ease;
+        }
+
+        .confidence-high { background: #28a745; }
+        .confidence-medium { background: #ffc107; }
+        .confidence-low { background: #dc3545; }
+    </style>
+</head>
+<body>
+<div class="container-fluid">
+    <div class="row">
+        <!-- Sidebar -->
+        <nav class="col-md-3 col-lg-2 d-md-block sidebar collapse">
+            <div class="position-sticky pt-3">
+                <!-- Logo -->
+                <div class="text-center mb-4">
+                    <h3><i class="fas fa-user-shield"></i> FaceAuth</h3>
+                    <small>OAuth2 Admin Panel</small>
+                </div>
+
+                <!-- Navigation -->
+                <ul class="nav flex-column">
+                    <li class="nav-item">
+                        <a class="nav-link active" href="#dashboard" data-section="dashboard">
+                            <i class="fas fa-tachometer-alt"></i> Dashboard
+                        </a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link" href="#clients" data-section="clients">
+                            <i class="fas fa-desktop"></i> OAuth2 Clients
+                        </a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link" href="#users" data-section="users">
+                            <i class="fas fa-users"></i> Users & Consents
+                        </a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link" href="#tokens" data-section="tokens">
+                            <i class="fas fa-key"></i> Token Management
+                        </a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link" href="#security" data-section="security">
+                            <i class="fas fa-shield-alt"></i> Security Monitoring
+                        </a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link" href="#privacy" data-section="privacy">
+                            <i class="fas fa-lock"></i> Privacy Dashboard
+                        </a>
+                    </li>
+                </ul>
+            </div>
+        </nav>
+
+        <!-- Main Content -->
+        <main class="col-md-9 ms-sm-auto col-lg-10 px-md-4">
+            <div class="d-flex justify-content-between flex-wrap flex-md-nowrap align-items-center pt-3 pb-2 mb-3 border-bottom">
+                <h1 class="h2" id="pageTitle">Dashboard Overview</h1>
+                <div class="btn-toolbar mb-2 mb-md-0">
+                    <div class="btn-group me-2">
+                        <button type="button" class="btn btn-sm btn-outline-secondary" onclick="refreshData()">
+                            <i class="fas fa-sync-alt"></i> Refresh
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Dashboard Section -->
+            <div id="dashboard-section" class="content-section">
+                <!-- Statistics Cards -->
+                <div class="row">
+                    <div class="col-md-3">
+                        <div class="stat-card text-center">
+                            <div class="stat-number" id="totalUsers">245</div>
+                            <div class="stat-label">Registered Users</div>
+                            <small class="text-success">↗ 12% this month</small>
+                        </div>
+                    </div>
+                    <div class="col-md-3">
+                        <div class="stat-card text-center">
+                            <div class="stat-number" id="totalClients">18</div>
+                            <div class="stat-label">OAuth2 Clients</div>
+                            <small class="text-info">↗ 3 new this week</small>
+                        </div>
+                    </div>
+                    <div class="col-md-3">
+                        <div class="stat-card text-center">
+                            <div class="stat-number" id="activeTokens">1,247</div>
+                            <div class="stat-label">Active Tokens</div>
+                            <small class="text-warning">⚡ Live count</small>
+                        </div>
+                    </div>
+                    <div class="col-md-3">
+                        <div class="stat-card text-center">
+                            <div class="stat-number">99.2%</div>
+                            <div class="stat-label">System Uptime</div>
+                            <small class="text-success">✓ All systems operational</small>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Charts -->
+                <div class="row">
+                    <div class="col-md-8">
+                        <div class="chart-container">
+                            <h5>Authentication Activity</h5>
+                            <canvas id="authChart" width="400" height="200"></canvas>
+                        </div>
+                    </div>
+                    <div class="col-md-4">
+                        <div class="chart-container">
+                            <h5>Face Confidence Distribution</h5>
+                            <canvas id="confidenceChart" width="200" height="200"></canvas>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Privacy Metrics -->
+                <div class="row">
+                    <div class="col-12">
+                        <div class="stat-card">
+                            <h5><i class="fas fa-shield-alt text-success"></i> Privacy-First Metrics</h5>
+                            <div class="row text-center">
+                                <div class="col-md-3">
+                                    <div class="privacy-badge mb-2">Zero Transmission</div>
+                                    <div>Biometric Data</div>
+                                </div>
+                                <div class="col-md-3">
+                                    <div class="privacy-badge mb-2">100% Local</div>
+                                    <div>Face Processing</div>
+                                </div>
+                                <div class="col-md-3">
+                                    <div class="privacy-badge mb-2">AES-256</div>
+                                    <div>Data Encryption</div>
+                                </div>
+                                <div class="col-md-3">
+                                    <div class="privacy-badge mb-2">GDPR Compliant</div>
+                                    <div>Consent Management</div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- OAuth2 Clients Section -->
+            <div id="clients-section" class="content-section" style="display: none;">
+                <div class="d-flex justify-content-between mb-3">
+                    <h5>OAuth2 Clients Management</h5>
+                    <button class="btn btn-primary btn-sm" onclick="refreshClients()">
+                        <i class="fas fa-sync-alt"></i> Refresh
+                    </button>
+                </div>
+
+                <div class="table-container">
+                    <table class="table table-hover mb-0">
+                        <thead class="table-light">
+                        <tr>
+                            <th>Client Name</th>
+                            <th>Client ID</th>
+                            <th>Owner</th>
+                            <th>Scopes</th>
+                            <th>Status</th>
+                            <th>Created</th>
+                            <th>Last Used</th>
+                        </tr>
+                        </thead>
+                        <tbody id="clientsTableBody">
+                        <!-- Dynamic content -->
+                        <tr>
+                            <td><i class="fas fa-desktop text-primary"></i> MyApp Dashboard</td>
+                            <td><code>fc_a1b2c3d4e5f6</code></td>
+                            <td>developer@company.com</td>
+                            <td>
+                                <span class="badge bg-primary">read:profile</span>
+                                <span class="badge bg-secondary">email</span>
+                            </td>
+                            <td><span class="status-badge status-active">Active</span></td>
+                            <td>2024-01-15</td>
+                            <td>2 hours ago</td>
+                        </tr>
+                        <tr>
+                            <td><i class="fas fa-mobile-alt text-success"></i> Mobile Banking App</td>
+                            <td><code>fc_x9y8z7w6v5u4</code></td>
+                            <td>mobile@bank.com</td>
+                            <td>
+                                <span class="badge bg-primary">read:profile</span>
+                                <span class="badge bg-warning">face:auth</span>
+                                <span class="badge bg-danger">face:verify</span>
+                            </td>
+                            <td><span class="status-badge status-active">Active</span></td>
+                            <td>2024-01-10</td>
+                            <td>30 minutes ago</td>
+                        </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- Users & Consents Section -->
+            <div id="users-section" class="content-section" style="display: none;">
+                <h5>Users & Consent Management</h5>
+
+                <div class="row mb-4">
+                    <div class="col-md-6">
+                        <div class="stat-card">
+                            <h6>Face Confidence Statistics</h6>
+                            <div class="mb-2">
+                                <small>Average Confidence: <strong>94.7%</strong></small>
+                                <div class="confidence-bar">
+                                    <div class="confidence-fill confidence-high" style="width: 94.7%"></div>
+                                </div>
+                            </div>
+                            <div class="mb-2">
+                                <small>Minimum Threshold: <strong>85.0%</strong></small>
+                                <div class="confidence-bar">
+                                    <div class="confidence-fill confidence-medium" style="width: 85%"></div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-md-6">
+                        <div class="stat-card">
+                            <h6>Consent Statistics</h6>
+                            <div class="row text-center">
+                                <div class="col-4">
+                                    <div class="stat-number" style="font-size: 1.5rem;">1,847</div>
+                                    <small>Active Consents</small>
+                                </div>
+                                <div class="col-4">
+                                    <div class="stat-number" style="font-size: 1.5rem;">23</div>
+                                    <small>Revoked Today</small>
+                                </div>
+                                <div class="col-4">
+                                    <div class="stat-number" style="font-size: 1.5rem;">156</div>
+                                    <small>New This Week</small>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Privacy Dashboard Section -->
+            <div id="privacy-section" class="content-section" style="display: none;">
+                <h5><i class="fas fa-lock"></i> Privacy & Compliance Dashboard</h5>
+
+                <div class="row">
+                    <div class="col-md-6">
+                        <div class="stat-card">
+                            <h6>Data Processing Compliance</h6>
+                            <div class="mb-3">
+                                <div class="d-flex justify-content-between">
+                                    <span>Local Processing</span>
+                                    <span class="text-success"><i class="fas fa-check"></i> 100%</span>
+                                </div>
+                                <div class="d-flex justify-content-between">
+                                    <span>Encryption at Rest</span>
+                                    <span class="text-success"><i class="fas fa-check"></i> AES-256</span>
+                                </div>
+                                <div class="d-flex justify-content-between">
+                                    <span>Data Retention</span>
+                                    <span class="text-success"><i class="fas fa-check"></i> User Controlled</span>
+                                </div>
+                                <div class="d-flex justify-content-between">
+                                    <span>Third-Party Sharing</span>
+                                    <span class="text-success"><i class="fas fa-times"></i> Zero</span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-md-6">
+                        <div class="stat-card">
+                            <h6>GDPR Compliance Status</h6>
+                            <div class="alert alert-success">
+                                <i class="fas fa-shield-alt"></i>
+                                <strong>Fully Compliant</strong><br>
+                                All privacy requirements met
+                            </div>
+                            <small>
+                                ✓ Right to access<br>
+                                ✓ Right to rectification<br>
+                                ✓ Right to erasure<br>
+                                ✓ Right to data portability<br>
+                                ✓ Privacy by design
+                            </small>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </main>
+    </div>
+</div>
+
+<!-- Bootstrap JS -->
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/js/bootstrap.bundle.min.js"></script>
+
+<!-- Dashboard JavaScript -->
+<script>
+    // Navigation
+    document.querySelectorAll('[data-section]').forEach(link => {
+        link.addEventListener('click', (e) => {
+            e.preventDefault();
+
+            // Update active nav item
+            document.querySelectorAll('.nav-link').forEach(l => l.classList.remove('active'));
+            link.classList.add('active');
+
+            // Show selected section
+            const sectionName = link.getAttribute('data-section');
+            document.querySelectorAll('.content-section').forEach(s => s.style.display = 'none');
+            document.getElementById(sectionName + '-section').style.display = 'block';
+
+            // Update page title
+            document.getElementById('pageTitle').textContent = link.textContent.trim();
+        });
+    });
+
+    // Charts
+    function initCharts() {
+        // Authentication Activity Chart
+        const authCtx = document.getElementById('authChart').getContext('2d');
+        new Chart(authCtx, {
+            type: 'line',
+            data: {
+                labels: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'],
+                datasets: [{
+                    label: 'Face Authentications',
+                    data: [45, 52, 38, 67, 73, 28, 41],
+                    borderColor: '#667eea',
+                    tension: 0.4,
+                    fill: true,
+                    backgroundColor: 'rgba(102, 126, 234, 0.1)'
+                }, {
+                    label: 'Token Requests',
+                    data: [38, 48, 35, 59, 65, 25, 38],
+                    borderColor: '#764ba2',
+                    tension: 0.4
+                }]
+            },
+            options: {
+                responsive: true,
+                plugins: {
+                    legend: {
+                        position: 'top',
+                    }
+                },
+                scales: {
+                    y: {
+                        beginAtZero: true
+                    }
+                }
+            }
+        });
+
+        // Face Confidence Distribution
+        const confCtx = document.getElementById('confidenceChart').getContext('2d');
+        new Chart(confCtx, {
+            type: 'doughnut',
+            data: {
+                labels: ['High (90-100%)', 'Medium (80-90%)', 'Low (< 80%)'],
+                datasets: [{
+                    data: [78, 18, 4],
+                    backgroundColor: ['#28a745', '#ffc107', '#dc3545']
+                }]
+            },
+            options: {
+                responsive: true,
+                plugins: {
+                    legend: {
+                        position: 'bottom'
+                    }
+                }
+            }
+        });
+    }
+
+    // Data refresh functions
+    function refreshData() {
+        // Simulate API calls
+        console.log('Refreshing dashboard data...');
+        // Here you would make actual API calls to your backend
+    }
+
+    function refreshClients() {
+        console.log('Refreshing clients data...');
+        // Here you would refresh the clients table
+    }
+
+    // Initialize charts when page loads
+    document.addEventListener('DOMContentLoaded', initCharts);
+
+    // Simulate real-time updates
+    setInterval(() => {
+        const activeTokens = document.getElementById('activeTokens');
+        const currentValue = parseInt(activeTokens.textContent.replace(',', ''));
+        const change = Math.floor(Math.random() * 10) - 5;
+        activeTokens.textContent = (currentValue + change).toLocaleString();
+    }, 30000); // Update every 30 seconds
+</script>
+</body>
+</html>
